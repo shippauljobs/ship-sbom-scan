@@ -49,6 +49,33 @@
   .counts b{color:var(--navy)}
   .warn{background:#fff8f0;border-left:3px solid #e67e22;padding:8px 12px;border-radius:6px;font-size:12.5px;margin-top:10px}
   footer{color:#5a7a99;font-size:12px;text-align:center;margin-top:26px}
+  .usage h2{font-size:16px;color:var(--navy);margin:0 0 10px}
+  .steps{margin:0;padding-left:20px}
+  .steps li{margin:7px 0}
+  .cmd{background:#0a2342;color:#d7e8ff;border-radius:7px;padding:8px 10px;margin:6px 0;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-x:auto}
+  details.fmt{border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-top:10px;background:#fbfdff}
+  details.fmt>summary{cursor:pointer;font-weight:700;color:var(--navy)}
+  details.fmt p{margin:9px 0 4px}
+  .eco{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .eco span{background:#eef6f3;color:#0a7a60;border:1px solid rgba(26,158,130,.35);border-radius:5px;padding:2px 8px;font-size:12px}
+  .link-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eef6f3;border:1px solid #cfe7df;border-radius:10px;padding:12px 14px;margin-top:4px;font-size:13.5px}
+  .link-flow .step{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:700;color:var(--navy)}
+  .link-flow .arrow{color:var(--teal);font-weight:800}
+  /* result verdict + status pills */
+  #verdict{border-radius:10px;padding:13px 16px;margin-bottom:14px}
+  #verdict.ok{background:#e8f6ef;border:1px solid #bfe6d4;color:#0a5c47}
+  #verdict.warn{background:#fff6ec;border:1px solid #f3d3a8;color:#8a4b00}
+  #verdict .big{font-size:16px;font-weight:800;display:block;margin-bottom:2px}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+  .p-clear{background:#e8f6ef;color:#0a7a60}
+  .p-low{background:#fef9e7;color:#8a7400}
+  .p-med{background:#fff3e0;color:#b4690e}
+  .p-high{background:#fdecea;color:#c0392b}
+  .p-crit{background:#c0392b;color:#fff}
+  .p-rev{background:#fff3e0;color:#b4690e}
+  tr.has td{background:#fffdf8}
+  .howto{font-size:12.5px;color:#5a7a99;margin-top:12px;line-height:1.7}
+  .howto .pill{vertical-align:1px}
 </style>
 </head>
 <body>
@@ -77,11 +104,72 @@
     <div class="warn">Only check software you own or are authorised to assess. A match is a <b>known advisory</b>, not a confirmed exploit — review each one in context. Package name + version are sent to <code>api.osv.dev</code>; your file is not uploaded anywhere else.</div>
   </div>
 
+  <div class="card usage">
+    <h2>How to use</h2>
+
+    <div class="link-flow">
+      <span class="step">1 &middot; <a href="https://github.com/shippauljobs/ship-asset-scanner" target="_blank" rel="noopener">Ship Asset Scanner</a></span>
+      <span class="arrow">&rarr;</span>
+      <span>finds <i>what software you have</i></span>
+      <span class="arrow">&rarr;</span>
+      <span class="step">2 &middot; Ship SBOM Scan</span>
+      <span class="arrow">&rarr;</span>
+      <span>checks <i>whether it has known problems</i></span>
+    </div>
+    <p class="hint" style="margin-top:8px">This page is step 2. <b><a href="https://github.com/shippauljobs/ship-asset-scanner" target="_blank" rel="noopener">Ship Asset Scanner</a></b> lists the software on your computer; save that list as a CSV (<code>ecosystem,name,version</code>) and drop it in above. Or start straight from an SBOM — see below.</p>
+
+    <ol class="steps">
+      <li><b>Get a component list</b> — a CycloneDX <b>SBOM</b> (<code>.json</code>) or a <b>CSV</b>. From a codebase, generate one with <a href="https://github.com/anchore/syft" target="_blank" rel="noopener">Syft</a>:
+        <div class="cmd">syft dir:. -o cyclonedx-json=sbom.cdx.json</div>
+        No SBOM? Write a CSV by hand (format below).</li>
+      <li><b>Drop the file</b> into the box above, or click to choose it.</li>
+      <li><b>Scan with OSV</b> — each item's name + version is checked against the public <a href="https://osv.dev" target="_blank" rel="noopener">OSV</a> vulnerability database, live from your browser.</li>
+      <li><b>Read the result</b> — a coloured <b>Status</b> tells you at a glance: <span class="pill p-clear">Clear</span> means no known problem for that exact version; <span class="pill p-high">High</span> / <span class="pill p-crit">Critical</span> mean fix or replace it first. Click an ID to read the advisory on osv.dev.</li>
+      <li><b>Download</b> the result as JSON or CSV to keep, compare or share.</li>
+    </ol>
+
+    <details class="fmt">
+      <summary>File formats</summary>
+      <p><b>1. CycloneDX SBOM</b> (<code>.json</code>) — the standard output of Syft, Trivy, cdxgen and most build tools. Components are read from each <code>components[].purl</code>.</p>
+      <p><b>2. CSV</b> — one component per row, with this exact header:</p>
+      <div class="cmd">ecosystem,name,version
+npm,lodash,4.17.4
+PyPI,requests,2.19.0
+Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
+      <p class="hint">Rows without an ecosystem and a version are skipped.</p>
+    </details>
+
+    <details class="fmt">
+      <summary>Supported ecosystems</summary>
+      <div class="eco"><span>npm</span><span>PyPI</span><span>Maven</span><span>Go</span><span>crates.io</span><span>RubyGems</span><span>NuGet</span><span>Packagist</span><span>Hex</span><span>Pub</span><span>Alpine</span><span>Debian</span><span>ConanCenter</span></div>
+      <p class="hint" style="margin-top:8px">In a CycloneDX SBOM these are detected automatically from the purl (<code>pkg:npm/&hellip;</code>, <code>pkg:pypi/&hellip;</code>). In a CSV, write the ecosystem name exactly as shown.</p>
+    </details>
+
+    <details class="fmt">
+      <summary>What it does &mdash; and its limits</summary>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>Reports <b>known advisories</b> for the versions you supply, from OSV. It does <b>not</b> prove something is exploitable &mdash; a known advisory is a reason to look, not a confirmed breach.</li>
+        <li>It checks only the <b>versions you give it</b>; it does not resolve transitive dependencies. For deeper analysis (lockfile resolution, misconfiguration, secrets) run the <a href="https://github.com/shippauljobs/ship-sbom-scan" target="_blank" rel="noopener">command-line path</a> (Trivy / OSV-Scanner / Syft).</li>
+        <li>Runs entirely in your browser. Your file is not uploaded; only package name + version go to <code>api.osv.dev</code>.</li>
+        <li>Only check software you own or are authorised to assess.</li>
+      </ul>
+    </details>
+  </div>
+
   <div class="card" id="resultCard" style="display:none">
+    <div id="verdict"></div>
     <div class="counts" id="counts"></div>
     <div style="max-height:520px;overflow:auto"><table id="tbl"><thead><tr>
-      <th>Ecosystem</th><th>Package</th><th>Version</th><th>Advisories</th><th>IDs</th>
+      <th>Status</th><th>Ecosystem</th><th>Package</th><th>Version</th><th>Known</th><th>Advisory IDs</th>
     </tr></thead><tbody></tbody></table></div>
+    <div class="howto">
+      <b>How to read this.</b>
+      <span class="pill p-clear">Clear</span> no known advisory for that exact version &mdash;
+      <span class="pill p-low">Low</span> / <span class="pill p-med">Medium</span> plan an update &mdash;
+      <span class="pill p-high">High</span> / <span class="pill p-crit">Critical</span> fix or replace first &mdash;
+      <span class="pill p-rev">Review</span> an advisory exists but OSV gives no severity, so open it and judge.
+      A match means a problem is <i>publicly known</i> for that version; it is not proof your system is exploitable. Updating to a newer version usually clears it. Click an ID to read the details on osv.dev.
+    </div>
   </div>
 
   <footer>Part of <a href="https://github.com/shippauljobs">ShipPaulJobs &middot; Maritime Tools</a> &middot; data from <a href="https://osv.dev">OSV.dev</a></footer>
@@ -109,6 +197,8 @@
       var m=/^pkg:([^/]+)\/(.+)@([^?#]+)/.exec(purl); if(!m) return null;
       var eco=ECO[m[1].toLowerCase()]; if(!eco) return null;
       var name=decodeURIComponent(m[2]);
+      // Maven purl is pkg:maven/GROUP/ARTIFACT ; OSV wants GROUP:ARTIFACT
+      if(eco==='Maven') name=name.replace('/',':');
       return {ecosystem:eco,name:name,version:decodeURIComponent(m[3])};
     }catch(e){return null;}
   }
@@ -186,22 +276,55 @@
     });
   }
 
+  // ---- plain-language severity (non-experts) ----
+  var SEV=[['Review','p-rev'],['Low','p-low'],['Medium','p-med'],['High','p-high'],['Critical','p-crit']];
+  function sevRank(v){
+    var s=String((v.database_specific&&v.database_specific.severity)||'').toUpperCase();
+    if(s==='CRITICAL')return 4; if(s==='HIGH')return 3;
+    if(s==='MODERATE'||s==='MEDIUM')return 2; if(s==='LOW')return 1;
+    if(v.severity&&v.severity.length){ for(var i=0;i<v.severity.length;i++){
+      var sc=parseFloat(v.severity[i].score);
+      if(!isNaN(sc)){ if(sc>=9)return 4; if(sc>=7)return 3; if(sc>=4)return 2; if(sc>0)return 1; } } }
+    return 0; // known but unrated
+  }
+  function statusOf(r){
+    if(!r.vulns.length) return {rank:-1,label:'Clear',cls:'p-clear'};
+    var m=0; r.vulns.forEach(function(v){var k=sevRank(v); if(k>m)m=k;});
+    return {rank:m,label:SEV[m][0],cls:SEV[m][1]};
+  }
+
   function render(){
     tbody.innerHTML='';
-    var withVuln=0,totalV=0;
+    var withVuln=0,totalV=0,worst=-1,rows=[];
     results.forEach(function(r){
       var n=r.vulns.length; if(n){withVuln++;totalV+=n;}
+      var st=statusOf(r); if(st.rank>worst)worst=st.rank;
       var ids=r.vulns.slice(0,8).map(function(v){
-        return '<a href="https://osv.dev/'+v.id+'" target="_blank" rel="noopener">'+v.id+'</a>';
+        return '<a href="https://osv.dev/'+encodeURIComponent(v.id)+'" target="_blank" rel="noopener">'+esc(v.id)+'</a>';
       }).join(', ')+(n>8?(' +'+(n-8)+' more'):'');
-      var tr=document.createElement('tr');
-      tr.innerHTML='<td>'+esc(r.ecosystem)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.version)+'</td>'+
+      var tr=document.createElement('tr'); if(n)tr.className='has';
+      tr.innerHTML='<td><span class="pill '+st.cls+'">'+st.label+'</span></td>'+
+        '<td>'+esc(r.ecosystem)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.version)+'</td>'+
         '<td class="'+(n?'vuln':'ok')+'">'+(n||'0')+'</td><td>'+(ids||'&mdash;')+'</td>';
-      tbody.appendChild(tr);
+      rows.push({rank:st.rank,tr:tr});
     });
-    countsEl.innerHTML='<span><b>'+results.length+'</b> components</span>'+
+    rows.sort(function(a,b){return b.rank-a.rank;});            // worst first
+    rows.forEach(function(x){tbody.appendChild(x.tr);});
+    countsEl.innerHTML='<span><b>'+results.length+'</b> checked</span>'+
       '<span><b>'+withVuln+'</b> with advisories</span>'+
       '<span><b>'+totalV+'</b> advisories total</span>';
+    var vEl=document.getElementById('verdict'), plural=results.length>1?'s':'';
+    if(withVuln===0){
+      vEl.className='ok';
+      vEl.innerHTML='<span class="big">&#10003; No known advisories</span>None of the '+results.length+' item'+plural+
+        ' matched a known advisory in OSV. Re-check whenever your software changes — new advisories appear constantly.';
+    } else {
+      var lead=worst>=3?'Fix or replace the High / Critical items first.':
+               (worst>=1?'Plan updates for the flagged items.':'Open the flagged items and judge them.');
+      vEl.className='warn';
+      vEl.innerHTML='<span class="big">&#9888; '+withVuln+' of '+results.length+' item'+plural+' have known advisories</span>'+
+        lead+' A known advisory is a reason to look, not proof of a breach — updating usually clears it.';
+    }
     resultCard.style.display='';
     dljson.disabled=dlcsv.disabled=results.length===0;
   }
@@ -229,10 +352,10 @@
     download('ship-sbom-scan-'+Date.now()+'.json','application/json',JSON.stringify(results,null,2));
   });
   dlcsv.addEventListener('click',function(){
-    var rows=['ecosystem,name,version,advisory_count,ids'];
+    var rows=['status,ecosystem,name,version,advisory_count,ids'];
     results.forEach(function(r){
-      var ids=r.vulns.map(function(v){return v.id;}).join(' ');
-      rows.push([r.ecosystem,r.name,r.version,r.vulns.length,ids].map(function(x){
+      var st=statusOf(r).label, ids=r.vulns.map(function(v){return v.id;}).join(' ');
+      rows.push([st,r.ecosystem,r.name,r.version,r.vulns.length,ids].map(function(x){
         return /[",\n]/.test(x)?('"'+String(x).replace(/"/g,'""')+'"'):x;}).join(','));
     });
     download('ship-sbom-scan-'+Date.now()+'.csv','text/csv',rows.join('\n'));
