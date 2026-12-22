@@ -1,0 +1,13 @@
+# Scan reports produced by ship-sbom-scan.sh (default output folder lives on the Desktop,
+# but ignore any that land in-repo during development)
+ship-sbom-scan/
+*.cdx.json
+trivy.json
+osv.json
+secrets.ndjson
+
+# OS / editor noise
+.DS_Store
+*.swp
+.idea/
+.vscode/

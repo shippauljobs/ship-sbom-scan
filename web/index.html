@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ship SBOM Scan — ShipPaulJobs</title>
+<!--
+  ShipPaulJobs - Ship SBOM Scan (web MVP, v0.1) - published to be developed.
+  Fully client-side: it reads a file you drop in and queries the PUBLIC OSV API
+  (https://api.osv.dev) straight from the browser. Nothing is uploaded to a
+  ShipPaulJobs server; your file never leaves your machine except as package
+  name/version lookups sent to OSV. No backend required to run this page.
+
+  Accepts:
+    1) CycloneDX SBOM (.json)  - components[].purl are parsed for ecosystem/name/version
+    2) CSV  - header: ecosystem,name,version   (one component per row)
+  TODO (develop): SPDX SBOM, severity sorting, de-dup, GitHub Pages deploy,
+  accept Ship Asset Scanner CSV directly, optional backend for trivy/syft depth.
+-->
+<style>
+  :root{ --navy:#0a2342; --blue:#154f7a; --teal:#1a9e82; --ink:#17324e; --line:#d7e2ee; }
+  *{box-sizing:border-box}
+  body{font:15px/1.6 Inter,-apple-system,Segoe UI,Arial,sans-serif;color:var(--ink);margin:0;background:#f5f8fb}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 18px 60px}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  header img{width:44px;height:44px}
+  h1{font-size:21px;margin:0;color:var(--navy)}
+  .sub{color:#5a7a99;font-size:13.5px;margin:2px 0 20px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+  .drop{border:2px dashed #b7cbe0;border-radius:12px;padding:28px;text-align:center;cursor:pointer;transition:.15s;background:#fbfdff}
+  .drop.hover{border-color:var(--teal);background:#f0fbf7}
+  .drop b{color:var(--navy)}
+  .hint{color:#5a7a99;font-size:12.5px;margin-top:8px}
+  button{font:inherit;font-weight:700;border:none;border-radius:8px;padding:9px 16px;cursor:pointer}
+  .primary{background:var(--navy);color:#fff}.primary:hover{background:var(--blue)}
+  .primary:disabled{opacity:.5;cursor:default}
+  .ghost{background:#eef3f8;color:var(--navy)}.ghost:hover{background:#e2ecf6}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .bar{height:8px;background:#eef3f8;border-radius:5px;overflow:hidden;margin-top:14px;display:none}
+  .bar>i{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}
+  table{border-collapse:collapse;width:100%;margin-top:6px;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:var(--navy);color:#fff;font-size:12.5px;position:sticky;top:0}
+  td.vuln{color:#c0392b;font-weight:700}
+  td.ok{color:var(--teal);font-weight:700}
+  code{background:#eef3f8;padding:1px 5px;border-radius:4px}
+  a{color:var(--blue)}
+  .counts{display:flex;gap:16px;flex-wrap:wrap;margin:4px 0 2px;font-size:13.5px}
+  .counts b{color:var(--navy)}
+  .warn{background:#fff8f0;border-left:3px solid #e67e22;padding:8px 12px;border-radius:6px;font-size:12.5px;margin-top:10px}
+  footer{color:#5a7a99;font-size:12px;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="https://raw.githubusercontent.com/shippauljobs/.github/main/profile/assets/shippauljobs-crest.png" alt="ShipPaulJobs" />
+    <div>
+      <h1>Ship SBOM Scan</h1>
+      <div class="sub">Upload a software/SBOM list &middot; check it against the public OSV vulnerability database &middot; view or download the result. Runs entirely in your browser.</div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div id="drop" class="drop">
+      <b>Drop a file here</b> or click to choose<br />
+      <span class="hint">CycloneDX SBOM (<code>.json</code>), or a CSV with header <code>ecosystem,name,version</code></span>
+      <input id="file" type="file" accept=".json,.csv,.txt" hidden />
+    </div>
+    <div class="row">
+      <button id="scan" class="primary" disabled>Scan with OSV</button>
+      <button id="dljson" class="ghost" disabled>Download JSON</button>
+      <button id="dlcsv" class="ghost" disabled>Download CSV</button>
+      <span id="status" class="hint"></span>
+    </div>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="warn">Only check software you own or are authorised to assess. A match is a <b>known advisory</b>, not a confirmed exploit — review each one in context. Package name + version are sent to <code>api.osv.dev</code>; your file is not uploaded anywhere else.</div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none">
+    <div class="counts" id="counts"></div>
+    <div style="max-height:520px;overflow:auto"><table id="tbl"><thead><tr>
+      <th>Ecosystem</th><th>Package</th><th>Version</th><th>Advisories</th><th>IDs</th>
+    </tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <footer>Part of <a href="https://github.com/shippauljobs">ShipPaulJobs &middot; Maritime Tools</a> &middot; data from <a href="https://osv.dev">OSV.dev</a></footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var fileInput=document.getElementById('file'), drop=document.getElementById('drop');
+  var scanBtn=document.getElementById('scan'), statusEl=document.getElementById('status');
+  var bar=document.getElementById('bar'), barI=bar.querySelector('i');
+  var resultCard=document.getElementById('resultCard'), tbody=document.querySelector('#tbl tbody');
+  var countsEl=document.getElementById('counts');
+  var dljson=document.getElementById('dljson'), dlcsv=document.getElementById('dlcsv');
+  var components=[];   // {ecosystem,name,version}
+  var results=[];      // {ecosystem,name,version,vulns:[...]}
+
+  // ---- purl type -> OSV ecosystem ----
+  var ECO={npm:'npm',pypi:'PyPI',gem:'RubyGems',maven:'Maven',golang:'Go',cargo:'crates.io',
+           composer:'Packagist',nuget:'NuGet',apk:'Alpine',deb:'Debian',hex:'Hex',pub:'Pub',conan:'ConanCenter'};
+
+  function parsePurl(purl){
+    // pkg:npm/%40scope/name@1.2.3  or pkg:pypi/requests@2.0
+    try{
+      var m=/^pkg:([^/]+)\/(.+)@([^?#]+)/.exec(purl); if(!m) return null;
+      var eco=ECO[m[1].toLowerCase()]; if(!eco) return null;
+      var name=decodeURIComponent(m[2]);
+      return {ecosystem:eco,name:name,version:decodeURIComponent(m[3])};
+    }catch(e){return null;}
+  }
+
+  function fromCycloneDX(json){
+    var out=[], comps=(json.components||[]);
+    comps.forEach(function(c){
+      if(c.purl){ var p=parsePurl(c.purl); if(p){out.push(p);return;} }
+      if(c.name && c.version){ out.push({ecosystem:(c.group?'Maven':''),name:c.name,version:c.version}); }
+    });
+    return out;
+  }
+
+  function fromCSV(text){
+    var lines=text.split(/\r?\n/).filter(function(l){return l.trim();});
+    if(!lines.length) return [];
+    var start=0, head=lines[0].toLowerCase();
+    if(/ecosystem/.test(head)&&/name/.test(head)) start=1; // skip header
+    var out=[];
+    for(var i=start;i<lines.length;i++){
+      var p=lines[i].split(',').map(function(s){return s.trim();});
+      if(p.length>=3 && p[1] && p[2]) out.push({ecosystem:p[0],name:p[1],version:p[2]});
+    }
+    return out;
+  }
+
+  function loadFile(f){
+    var r=new FileReader();
+    r.onload=function(){
+      var text=r.result, list=[];
+      if(/\.json$/i.test(f.name)){
+        try{ list=fromCycloneDX(JSON.parse(text)); }
+        catch(e){ statusEl.textContent='Could not parse JSON: '+e.message; return; }
+      } else {
+        list=fromCSV(text);
+      }
+      components=list.filter(function(c){return c.ecosystem && c.name && c.version;});
+      var dropped=list.length-components.length;
+      statusEl.textContent=components.length+' components ready'+(dropped?(' ('+dropped+' skipped: no ecosystem/version)'):'');
+      scanBtn.disabled=components.length===0;
+      resultCard.style.display='none'; dljson.disabled=dlcsv.disabled=true;
+    };
+    r.readAsText(f);
+  }
+
+  drop.addEventListener('click',function(){fileInput.click();});
+  drop.addEventListener('dragover',function(e){e.preventDefault();drop.classList.add('hover');});
+  drop.addEventListener('dragleave',function(){drop.classList.remove('hover');});
+  drop.addEventListener('drop',function(e){e.preventDefault();drop.classList.remove('hover');
+    if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);});
+  fileInput.addEventListener('change',function(){ if(fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+  function queryOSV(c){
+    return fetch('https://api.osv.dev/v1/query',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({version:c.version,package:{name:c.name,ecosystem:c.ecosystem}})
+    }).then(function(r){return r.ok?r.json():{vulns:[]};})
+      .then(function(j){return {ecosystem:c.ecosystem,name:c.name,version:c.version,vulns:(j.vulns||[])};})
+      .catch(function(){return {ecosystem:c.ecosystem,name:c.name,version:c.version,vulns:[],error:true};});
+  }
+
+  // small concurrency pool
+  function runPool(items,worker,limit,onProgress){
+    return new Promise(function(resolve){
+      var i=0,done=0,out=new Array(items.length),active=0;
+      function next(){
+        if(done===items.length) return resolve(out);
+        while(active<limit && i<items.length){
+          (function(idx){ active++;
+            worker(items[idx]).then(function(res){ out[idx]=res; active--; done++; onProgress(done,items.length); next(); });
+          })(i++);
+        }
+      }
+      next();
+    });
+  }
+
+  function render(){
+    tbody.innerHTML='';
+    var withVuln=0,totalV=0;
+    results.forEach(function(r){
+      var n=r.vulns.length; if(n){withVuln++;totalV+=n;}
+      var ids=r.vulns.slice(0,8).map(function(v){
+        return '<a href="https://osv.dev/'+v.id+'" target="_blank" rel="noopener">'+v.id+'</a>';
+      }).join(', ')+(n>8?(' +'+(n-8)+' more'):'');
+      var tr=document.createElement('tr');
+      tr.innerHTML='<td>'+esc(r.ecosystem)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.version)+'</td>'+
+        '<td class="'+(n?'vuln':'ok')+'">'+(n||'0')+'</td><td>'+(ids||'&mdash;')+'</td>';
+      tbody.appendChild(tr);
+    });
+    countsEl.innerHTML='<span><b>'+results.length+'</b> components</span>'+
+      '<span><b>'+withVuln+'</b> with advisories</span>'+
+      '<span><b>'+totalV+'</b> advisories total</span>';
+    resultCard.style.display='';
+    dljson.disabled=dlcsv.disabled=results.length===0;
+  }
+
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+  scanBtn.addEventListener('click',function(){
+    scanBtn.disabled=true; bar.style.display='block'; barI.style.width='0';
+    statusEl.textContent='Querying OSV...';
+    runPool(components,queryOSV,6,function(done,total){
+      barI.style.width=Math.round(done/total*100)+'%';
+      statusEl.textContent='Querying OSV... '+done+'/'+total;
+    }).then(function(out){
+      results=out; bar.style.display='none'; statusEl.textContent='Done.';
+      scanBtn.disabled=false; render();
+    });
+  });
+
+  function download(name,type,data){
+    var b=new Blob([data],{type:type}),u=URL.createObjectURL(b),a=document.createElement('a');
+    a.href=u;a.download=name;document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(u);a.remove();},1200);
+  }
+  dljson.addEventListener('click',function(){
+    download('ship-sbom-scan-'+Date.now()+'.json','application/json',JSON.stringify(results,null,2));
+  });
+  dlcsv.addEventListener('click',function(){
+    var rows=['ecosystem,name,version,advisory_count,ids'];
+    results.forEach(function(r){
+      var ids=r.vulns.map(function(v){return v.id;}).join(' ');
+      rows.push([r.ecosystem,r.name,r.version,r.vulns.length,ids].map(function(x){
+        return /[",\n]/.test(x)?('"'+String(x).replace(/"/g,'""')+'"'):x;}).join(','));
+    });
+    download('ship-sbom-scan-'+Date.now()+'.csv','text/csv',rows.join('\n'));
+  });
+})();
+</script>
+</body>
+</html>
