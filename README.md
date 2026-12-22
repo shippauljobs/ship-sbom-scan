@@ -28,8 +28,8 @@ Background: the blog brief [*SBOMs reach the ship*](https://www.shippauljobs.com
 
 ## Two ways to run
 
-### 🌐 Web page — [`web/index.html`](web/index.html)
-A single static page. **Drop in** a CycloneDX SBOM (`.json`) or a CSV (`ecosystem,name,version`); it queries the **public [OSV](https://osv.dev) API straight from the browser** and shows a results table you can **download as JSON or CSV**. No backend, no install — host it anywhere (GitHub Pages, the blog, or open the file locally).
+### 🌐 Web page — **[▶ Live demo](https://shippauljobs.github.io/ship-sbom-scan/)** &nbsp;·&nbsp; source [`web/index.html`](web/index.html)
+A single static page (served live via GitHub Pages). **Drop in** a CycloneDX SBOM (`.json`) or a CSV (`ecosystem,name,version`); it queries the **public [OSV](https://osv.dev) API straight from the browser** and shows a results table you can **download as JSON or CSV**. No backend, no install.
 
 > Your file is not uploaded to any ShipPaulJobs server; only package name + version go to `api.osv.dev` for the lookup.
 
