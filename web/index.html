@@ -4,66 +4,93 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Ship Vulnerability Analyzer — ShipPaulJobs</title>
+<link rel="icon" href="https://cdn.jsdelivr.net/gh/MaritimeCyber/General@main/Asset/img/tools/tool-sbom-scan.png" />
 <!--
-  ShipPaulJobs - Ship Vulnerability Analyzer (web MVP, v0.1) - published to be developed.
+  ShipPaulJobs - Ship Vulnerability Analyzer (web MVP) - published to be developed.
   Fully client-side: it reads a file you drop in and queries the PUBLIC OSV API
   (https://api.osv.dev) straight from the browser. Nothing is uploaded to a
   ShipPaulJobs server; your file never leaves your machine except as package
   name/version lookups sent to OSV. No backend required to run this page.
 
   Accepts:
-    1) CycloneDX SBOM (.json)  - components[].purl are parsed for ecosystem/name/version
-    2) CSV  - header: ecosystem,name,version   (one component per row)
-    3) Ship Asset Scanner report CSV  - software,"Name","Version","Source" rows read automatically;
+    1) Ship Asset Scanner report CSV  - software,"Name","Version","Source" rows read automatically;
        Linux dpkg packages map to the OSV distro ecosystem (release from the report's
        system,"Operating system" row); sources OSV can't cover show "Not checked", never "Clear".
+    2) CycloneDX SBOM (.json)  - components[].purl are parsed for ecosystem/name/version
+    3) CSV  - header: ecosystem,name,version   (one component per row)
   TODO (develop): SPDX SBOM, de-dup, rpm distro mapping, optional backend for trivy/syft depth.
+
+  DESIGN: matches the ShipPaulJobs blog (navy #0a2342 / teal #1a9e82, Inter, numbered
+  sections, teal info cards) so this tool and the blog read as one family. Keep the
+  element IDs (drop/file/scan/status/bar/resultCard/verdict/counts/tbl/dljson/dlcsv)
+  and pill classes - the script below depends on them.
 -->
 <style>
-  :root{ --navy:#0a2342; --blue:#154f7a; --teal:#1a9e82; --ink:#17324e; --line:#d7e2ee; }
+  :root{ --navy:#0a2342; --blue:#154f7a; --teal:#1a9e82; --teal2:#2dd4bf; --ink:#1f2d3d; --muted:#5a7a99; --line:#d8e4ef; }
   *{box-sizing:border-box}
-  body{font:15px/1.6 Inter,-apple-system,Segoe UI,Arial,sans-serif;color:var(--ink);margin:0;background:#f5f8fb}
-  .wrap{max-width:900px;margin:0 auto;padding:28px 18px 60px}
-  header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
-  header img{width:44px;height:44px}
-  h1{font-size:21px;margin:0;color:var(--navy)}
-  .sub{color:#5a7a99;font-size:13.5px;margin:2px 0 20px}
-  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
-  .drop{border:2px dashed #b7cbe0;border-radius:12px;padding:28px;text-align:center;cursor:pointer;transition:.15s;background:#fbfdff}
+  body{font:15px/1.65 Inter,-apple-system,Segoe UI,Arial,sans-serif;color:var(--ink);margin:0;background:#f4f7fb}
+  .wrap{max-width:860px;margin:0 auto;padding:22px 16px 60px}
+  a{color:var(--blue)}
+
+  /* gradient header — same family as the blog header */
+  .vhdr{position:relative;overflow:hidden;background:linear-gradient(135deg,#0a2342,#154f7a 55%,#1a9e82);border-radius:16px;padding:22px 24px;color:#fff;margin-bottom:18px}
+  .vhdr::after{content:'';position:absolute;right:-50px;top:-50px;width:230px;height:230px;border-radius:50%;background:rgba(255,255,255,.06)}
+  .vhdr-top{display:flex;align-items:center;gap:13px;position:relative;z-index:1}
+  .vhdr img{width:48px;height:48px;border-radius:12px;background:#0a2342}
+  .vhdr h1{margin:0;font-size:22px;font-weight:800;letter-spacing:.2px}
+  .vhdr .tag{font-size:12px;color:#bfe3d6;font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+  .vhdr p{margin:11px 0 0;color:#d7e8f5;font-size:14px;max-width:62ch;position:relative;z-index:1}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px;position:relative;z-index:1}
+  .chip{background:rgba(26,158,130,.22);border:1px solid rgba(94,234,212,.42);color:#d7fff4;border-radius:20px;padding:3px 11px;font-size:12px;font-weight:600}
+
+  /* numbered sections */
+  .sec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px 19px;margin-bottom:16px}
+  .sec-h{display:flex;align-items:center;gap:10px;margin:0 0 11px}
+  .sec-h b{width:27px;height:27px;border-radius:50%;background:var(--navy);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:800;flex-shrink:0}
+  .sec-h span{font-size:16.5px;font-weight:800;color:var(--navy)}
+  .lead{color:var(--muted);font-size:14px;margin:0 0 13px}
+
+  /* "in plain terms" callout — blog info-card style */
+  .plain{background:#eef6f3;border-left:4px solid var(--teal);border-radius:8px;padding:12px 15px;margin:0 0 14px;font-size:14px}
+  .plain b{color:#0a5c47}
+
+  /* 3-step flow */
+  .flow{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .flow .step{flex:1;min-width:150px;background:#fbfdff;border:1px solid var(--line);border-radius:11px;padding:12px 13px}
+  .flow .step .k{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;font-weight:800;margin-bottom:7px}
+  .flow .step h4{margin:0 0 3px;font-size:14px;color:var(--navy)}
+  .flow .step p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .flow .step a{font-weight:700}
+  .flow .arr{display:flex;align-items:center;color:var(--teal);font-weight:800;font-size:18px}
+  @media(max-width:620px){ .flow .arr{display:none} .flow .step{min-width:100%} }
+  .youhere{display:inline-block;background:var(--teal);color:#fff;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;margin-left:5px;vertical-align:1px;letter-spacing:.3px}
+
+  /* drop zone + controls */
+  .drop{border:2px dashed #b7cbe0;border-radius:12px;padding:30px 20px;text-align:center;cursor:pointer;transition:.15s;background:#fbfdff}
   .drop.hover{border-color:var(--teal);background:#f0fbf7}
-  .drop b{color:var(--navy)}
-  .hint{color:#5a7a99;font-size:12.5px;margin-top:8px}
-  button{font:inherit;font-weight:700;border:none;border-radius:8px;padding:9px 16px;cursor:pointer}
+  .drop .ic{font-size:26px;line-height:1;margin-bottom:8px}
+  .drop b{color:var(--navy);font-size:15.5px}
+  .hint{color:var(--muted);font-size:12.5px;margin-top:8px}
+  button{font:inherit;font-weight:700;border:none;border-radius:8px;padding:10px 17px;cursor:pointer}
   .primary{background:var(--navy);color:#fff}.primary:hover{background:var(--blue)}
-  .primary:disabled{opacity:.5;cursor:default}
+  .primary:disabled{opacity:.45;cursor:default}
   .ghost{background:#eef3f8;color:var(--navy)}.ghost:hover{background:#e2ecf6}
+  .ghost:disabled{opacity:.5;cursor:default}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
   .bar{height:8px;background:#eef3f8;border-radius:5px;overflow:hidden;margin-top:14px;display:none}
   .bar>i{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}
+  .warn{background:#fff8f0;border-left:4px solid #e67e22;padding:10px 13px;border-radius:8px;font-size:12.5px;margin-top:13px;color:#8a4b00}
+  code{background:#eef3f8;padding:1px 5px;border-radius:4px;font-size:.92em}
+
+  /* results */
+  .counts{display:flex;gap:16px;flex-wrap:wrap;margin:4px 0 2px;font-size:13.5px}
+  .counts b{color:var(--navy)}
   table{border-collapse:collapse;width:100%;margin-top:6px;font-size:13.5px}
   th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
   th{background:var(--navy);color:#fff;font-size:12.5px;position:sticky;top:0}
   td.vuln{color:#c0392b;font-weight:700}
   td.ok{color:var(--teal);font-weight:700}
-  code{background:#eef3f8;padding:1px 5px;border-radius:4px}
-  a{color:var(--blue)}
-  .counts{display:flex;gap:16px;flex-wrap:wrap;margin:4px 0 2px;font-size:13.5px}
-  .counts b{color:var(--navy)}
-  .warn{background:#fff8f0;border-left:3px solid #e67e22;padding:8px 12px;border-radius:6px;font-size:12.5px;margin-top:10px}
-  footer{color:#5a7a99;font-size:12px;text-align:center;margin-top:26px}
-  .usage h2{font-size:16px;color:var(--navy);margin:0 0 10px}
-  .steps{margin:0;padding-left:20px}
-  .steps li{margin:7px 0}
-  .cmd{background:#0a2342;color:#d7e8ff;border-radius:7px;padding:8px 10px;margin:6px 0;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-x:auto}
-  details.fmt{border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-top:10px;background:#fbfdff}
-  details.fmt>summary{cursor:pointer;font-weight:700;color:var(--navy)}
-  details.fmt p{margin:9px 0 4px}
-  .eco{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .eco span{background:#eef6f3;color:#0a7a60;border:1px solid rgba(26,158,130,.35);border-radius:5px;padding:2px 8px;font-size:12px}
-  .link-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eef6f3;border:1px solid #cfe7df;border-radius:10px;padding:12px 14px;margin-top:4px;font-size:13.5px}
-  .link-flow .step{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:700;color:var(--navy)}
-  .link-flow .arrow{color:var(--teal);font-weight:800}
-  /* result verdict + status pills */
+  tr.has td{background:#fffdf8}
   #verdict{border-radius:10px;padding:13px 16px;margin-bottom:14px}
   #verdict.ok{background:#e8f6ef;border:1px solid #bfe6d4;color:#0a5c47}
   #verdict.warn{background:#fff6ec;border:1px solid #f3d3a8;color:#8a4b00}
@@ -77,25 +104,79 @@
   .p-rev{background:#fff3e0;color:#b4690e}
   .p-skip{background:#eef2f6;color:#5a7a99}
   .skipnote{color:#8aa0b2;font-size:12px}
-  tr.has td{background:#fffdf8}
-  .howto{font-size:12.5px;color:#5a7a99;margin-top:12px;line-height:1.7}
+  .howto{font-size:12.5px;color:var(--muted);margin-top:12px;line-height:1.8}
   .howto .pill{vertical-align:1px}
+
+  /* collapsible detail */
+  details.fmt{border:1px solid var(--line);border-radius:9px;padding:10px 13px;margin-top:10px;background:#fbfdff}
+  details.fmt[open]{background:#fff}
+  details.fmt>summary{cursor:pointer;font-weight:700;color:var(--navy);font-size:14px}
+  details.fmt p{margin:9px 0 4px}
+  .cmd{background:#0a2342;color:#d7e8ff;border-radius:7px;padding:8px 10px;margin:6px 0;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-x:auto}
+  .eco{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .eco span{background:#eef6f3;color:#0a7a60;border:1px solid rgba(26,158,130,.35);border-radius:5px;padding:2px 8px;font-size:12px}
+  .steps{margin:0;padding-left:20px}
+  .steps li{margin:7px 0}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:26px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <img src="https://raw.githubusercontent.com/shippauljobs/.github/main/profile/assets/shippauljobs-crest.png" alt="ShipPaulJobs" />
-    <div>
-      <h1>Ship Vulnerability Analyzer</h1>
-      <div class="sub">Diagnose known vulnerabilities in your ship &amp; OT software &middot; upload a software list or CycloneDX SBOM &middot; checked against the public OSV database &middot; view or download the report. Runs entirely in your browser.</div>
-    </div>
-  </header>
 
-  <div class="card">
+  <div class="vhdr">
+    <div class="vhdr-top">
+      <img src="https://cdn.jsdelivr.net/gh/MaritimeCyber/General@main/Asset/img/tools/tool-sbom-scan.png" alt="Ship Vulnerability Analyzer" style="box-shadow:0 0 0 2px rgba(94,234,212,.5)" />
+      <div>
+        <div class="tag">ShipPaulJobs · Maritime Tools</div>
+        <h1>Ship Vulnerability Analyzer</h1>
+      </div>
+    </div>
+    <p>Tell this tool what software runs on your ship or OT computer, and it tells you which versions have <b>publicly known security problems</b> — and what to do about each one.</p>
+    <div class="chips">
+      <span class="chip">Free</span>
+      <span class="chip">Runs in your browser</span>
+      <span class="chip">Nothing uploaded</span>
+      <span class="chip">Powered by OSV.dev</span>
+    </div>
+  </div>
+
+  <!-- 1. What this does -->
+  <div class="sec">
+    <div class="sec-h"><b>1</b><span>What this does</span></div>
+    <div class="plain">
+      <b>In plain terms:</b> every piece of software has a version number. Security researchers publish a public list of versions with known problems (the <a href="https://osv.dev" target="_blank" rel="noopener">OSV database</a>). This tool compares <i>your</i> versions against that list and flags the ones that need attention — so you don&rsquo;t have to check each program by hand.
+    </div>
+    <p class="lead" style="margin-bottom:10px">It fits between two other free ShipPaulJobs tools — find out what you have, then find out whether it&rsquo;s safe:</p>
+    <div class="flow">
+      <div class="step">
+        <span class="k">1</span>
+        <h4><a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Ship Asset Scanner</a></h4>
+        <p>Lists the software installed on your computer and saves a report. <i>What do I have?</i></p>
+      </div>
+      <div class="arr">&rarr;</div>
+      <div class="step">
+        <span class="k">2</span>
+        <h4>Ship Vulnerability Analyzer<span class="youhere">YOU ARE HERE</span></h4>
+        <p>Reads that report and checks each item against OSV. <i>Is any of it unsafe?</i></p>
+      </div>
+      <div class="arr">&rarr;</div>
+      <div class="step">
+        <span class="k">3</span>
+        <h4>Fix list</h4>
+        <p>A plain, colour-coded list of what to update or replace first. <i>What do I do?</i></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. The tool -->
+  <div class="sec">
+    <div class="sec-h"><b>2</b><span>Check your software</span></div>
+    <p class="lead">Drop in a <b>Ship Asset Scanner report</b> (easiest), a <b>CycloneDX SBOM</b>, or a simple <b>CSV</b> — then press <b>Scan</b>. Everything happens on your computer; only the package name and version of each item are sent to OSV to look up.</p>
+
     <div id="drop" class="drop">
-      <b>Drop a file here</b> or click to choose<br />
-      <span class="hint">CycloneDX SBOM (<code>.json</code>), a CSV (<code>ecosystem,name,version</code>), or a <b>Ship Asset Scanner</b> report (<code>.csv</code>)</span>
+      <div class="ic">📄</div>
+      <b>Drop your file here</b> &nbsp;or click to choose
+      <div class="hint">Ship Asset Scanner report (<code>.csv</code>) &middot; CycloneDX SBOM (<code>.json</code>) &middot; CSV (<code>ecosystem,name,version</code>)</div>
       <input id="file" type="file" accept=".json,.csv,.txt" hidden />
     </div>
     <div class="row">
@@ -105,63 +186,12 @@
       <span id="status" class="hint"></span>
     </div>
     <div class="bar" id="bar"><i></i></div>
-    <div class="warn">Only check software you own or are authorised to assess. A match is a <b>known advisory</b>, not a confirmed exploit — review each one in context. Package name + version are sent to <code>api.osv.dev</code>; your file is not uploaded anywhere else.</div>
+    <div class="warn">⚠ Only check software you own or are authorised to assess. A match is a <b>known advisory</b>, not a confirmed break-in — review each one in context. Your file is never uploaded; only package name + version go to <code>api.osv.dev</code>.</div>
   </div>
 
-  <div class="card usage">
-    <h2>How to use</h2>
-
-    <div class="link-flow">
-      <span class="step">1 &middot; <a href="https://github.com/shippauljobs/ship-asset-scanner" target="_blank" rel="noopener">Ship Asset Scanner</a></span>
-      <span class="arrow">&rarr;</span>
-      <span>finds <i>what software you have</i></span>
-      <span class="arrow">&rarr;</span>
-      <span class="step">2 &middot; Ship Vulnerability Analyzer</span>
-      <span class="arrow">&rarr;</span>
-      <span>checks <i>whether it has known problems</i></span>
-    </div>
-    <p class="hint" style="margin-top:8px">This page is step 2. <b><a href="https://github.com/shippauljobs/ship-asset-scanner" target="_blank" rel="noopener">Ship Asset Scanner</a></b> saves a CSV report of the software on your computer &mdash; <b>drop that report in above</b> and its installed-software list is read automatically: Linux packages (<code>dpkg</code>) are checked against OSV, while desktop apps and other sources OSV can&rsquo;t cover are listed as <span class="pill p-skip">Not checked</span>. Or start straight from an SBOM or your own CSV &mdash; see below.</p>
-
-    <ol class="steps">
-      <li><b>Get a component list</b> — a CycloneDX <b>SBOM</b> (<code>.json</code>) or a <b>CSV</b>. From a codebase, generate one with <a href="https://github.com/anchore/syft" target="_blank" rel="noopener">Syft</a>:
-        <div class="cmd">syft dir:. -o cyclonedx-json=sbom.cdx.json</div>
-        No SBOM? Write a CSV by hand (format below).</li>
-      <li><b>Drop the file</b> into the box above, or click to choose it.</li>
-      <li><b>Scan with OSV</b> — each item's name + version is checked against the public <a href="https://osv.dev" target="_blank" rel="noopener">OSV</a> vulnerability database, live from your browser.</li>
-      <li><b>Read the result</b> — a coloured <b>Status</b> tells you at a glance: <span class="pill p-clear">Clear</span> means no known problem for that exact version; <span class="pill p-high">High</span> / <span class="pill p-crit">Critical</span> mean fix or replace it first. Click an ID to read the advisory on osv.dev.</li>
-      <li><b>Download</b> the result as JSON or CSV to keep, compare or share.</li>
-    </ol>
-
-    <details class="fmt">
-      <summary>File formats</summary>
-      <p><b>1. CycloneDX SBOM</b> (<code>.json</code>) — the standard output of Syft, Trivy, cdxgen and most build tools. Components are read from each <code>components[].purl</code>.</p>
-      <p><b>2. CSV</b> — one component per row, with this exact header:</p>
-      <div class="cmd">ecosystem,name,version
-npm,lodash,4.17.4
-PyPI,requests,2.19.0
-Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
-      <p class="hint">Rows without an ecosystem and a version are skipped.</p>
-      <p><b>3. Ship Asset Scanner report</b> (<code>.csv</code>) &mdash; drop the CSV that <a href="https://github.com/shippauljobs/ship-asset-scanner" target="_blank" rel="noopener">Ship Asset Scanner</a> saves and its <code>software,&hellip;</code> rows are read automatically. Because OSV indexes open-source and Linux-distro packages, only Linux packages (<code>dpkg</code>, with the OS release detected from the report) are checked; installed desktop apps, Homebrew, snap and flatpak are listed as <span class="pill p-skip">Not checked</span> rather than wrongly marked clear.</p>
-    </details>
-
-    <details class="fmt">
-      <summary>Supported ecosystems</summary>
-      <div class="eco"><span>npm</span><span>PyPI</span><span>Maven</span><span>Go</span><span>crates.io</span><span>RubyGems</span><span>NuGet</span><span>Packagist</span><span>Hex</span><span>Pub</span><span>Alpine</span><span>Debian</span><span>ConanCenter</span></div>
-      <p class="hint" style="margin-top:8px">In a CycloneDX SBOM these are detected automatically from the purl (<code>pkg:npm/&hellip;</code>, <code>pkg:pypi/&hellip;</code>). In a CSV, write the ecosystem name exactly as shown.</p>
-    </details>
-
-    <details class="fmt">
-      <summary>What it does &mdash; and its limits</summary>
-      <ul style="margin:8px 0 0;padding-left:20px">
-        <li>Reports <b>known advisories</b> for the versions you supply, from OSV. It does <b>not</b> prove something is exploitable &mdash; a known advisory is a reason to look, not a confirmed breach.</li>
-        <li>It checks only the <b>versions you give it</b>; it does not resolve transitive dependencies. For deeper analysis (lockfile resolution, misconfiguration, secrets) run the <a href="https://github.com/shippauljobs/ship-vulnerability-analyzer" target="_blank" rel="noopener">command-line path</a> (Trivy / OSV-Scanner / Syft).</li>
-        <li>Runs entirely in your browser. Your file is not uploaded; only package name + version go to <code>api.osv.dev</code>.</li>
-        <li>Only check software you own or are authorised to assess.</li>
-      </ul>
-    </details>
-  </div>
-
-  <div class="card" id="resultCard" style="display:none">
+  <!-- results (appears after scan) -->
+  <div class="sec" id="resultCard" style="display:none">
+    <div class="sec-h"><b>3</b><span>Your result</span></div>
     <div id="verdict"></div>
     <div class="counts" id="counts"></div>
     <div style="max-height:520px;overflow:auto"><table id="tbl"><thead><tr>
@@ -169,15 +199,67 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
     </tr></thead><tbody></tbody></table></div>
     <div class="howto">
       <b>How to read this.</b>
-      <span class="pill p-clear">Clear</span> no known advisory for that exact version &mdash;
+      <span class="pill p-clear">Clear</span> no known problem for that exact version &mdash;
       <span class="pill p-low">Low</span> / <span class="pill p-med">Medium</span> plan an update &mdash;
       <span class="pill p-high">High</span> / <span class="pill p-crit">Critical</span> fix or replace first &mdash;
-      <span class="pill p-rev">Review</span> an advisory exists but OSV gives no severity, so open it and judge.
-      A match means a problem is <i>publicly known</i> for that version; it is not proof your system is exploitable. Updating to a newer version usually clears it. Click an ID to read the details on osv.dev.
+      <span class="pill p-rev">Review</span> a problem exists but OSV gives no severity, so open it and judge &mdash;
+      <span class="pill p-skip">Not checked</span> OSV doesn&rsquo;t cover this kind of software, so it was listed but not scanned (never assume it&rsquo;s clear).
+      A match means a problem is <i>publicly known</i> for that version; it is not proof your system is exploitable. Updating to a newer version usually clears it. Click an ID to read the advisory on osv.dev.
     </div>
   </div>
 
-  <footer>Part of <a href="https://github.com/shippauljobs">ShipPaulJobs &middot; Maritime Tools</a> &middot; data from <a href="https://osv.dev">OSV.dev</a></footer>
+  <!-- 3. Help / formats -->
+  <div class="sec">
+    <div class="sec-h"><b>?</b><span>How to use it &amp; file formats</span></div>
+
+    <ol class="steps">
+      <li><b>Easiest — start from a Ship Asset Scanner report.</b> Run the free <a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Ship Asset Scanner</a> on your computer; it saves a CSV of your installed software. Drop that CSV in above — its list is read automatically.</li>
+      <li><b>Or from a codebase — generate an SBOM.</b> With <a href="https://github.com/anchore/syft" target="_blank" rel="noopener">Syft</a>:
+        <div class="cmd">syft dir:. -o cyclonedx-json=sbom.cdx.json</div>
+        then drop <code>sbom.cdx.json</code> in.</li>
+      <li><b>Or write a tiny CSV by hand</b> (format below).</li>
+      <li><b>Press “Scan with OSV.”</b> Each item&rsquo;s name + version is checked against the public <a href="https://osv.dev" target="_blank" rel="noopener">OSV</a> database, live from your browser.</li>
+      <li><b>Read the colour-coded result</b>, then <b>download</b> it as JSON or CSV to keep, compare or share.</li>
+    </ol>
+
+    <details class="fmt">
+      <summary>Ship Asset Scanner report (recommended)</summary>
+      <p>Drop the CSV that <a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Ship Asset Scanner</a> saves — its <code>software,…</code> rows are read for you. Because OSV indexes open-source and Linux-distro packages, only Linux packages (<code>dpkg</code>, with the OS release read from the report) are actually scanned; installed desktop apps, Homebrew, snap and flatpak are listed as <span class="pill p-skip">Not checked</span> rather than wrongly marked clear. That honesty matters for a safety tool — a blank is not a pass.</p>
+    </details>
+
+    <details class="fmt">
+      <summary>CycloneDX SBOM (.json)</summary>
+      <p>The standard output of Syft, Trivy, cdxgen and most build tools. Components are read from each <code>components[].purl</code>.</p>
+    </details>
+
+    <details class="fmt">
+      <summary>Plain CSV</summary>
+      <p>One component per row, with this exact header:</p>
+      <div class="cmd">ecosystem,name,version
+npm,lodash,4.17.4
+PyPI,requests,2.19.0
+Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
+      <p class="hint">Rows without an ecosystem and a version are skipped.</p>
+    </details>
+
+    <details class="fmt">
+      <summary>Supported ecosystems</summary>
+      <div class="eco"><span>npm</span><span>PyPI</span><span>Maven</span><span>Go</span><span>crates.io</span><span>RubyGems</span><span>NuGet</span><span>Packagist</span><span>Hex</span><span>Pub</span><span>Alpine</span><span>Debian</span><span>Ubuntu</span><span>ConanCenter</span></div>
+      <p class="hint" style="margin-top:8px">In a CycloneDX SBOM these are detected automatically from the purl (<code>pkg:npm/…</code>, <code>pkg:pypi/…</code>). In a CSV, write the ecosystem name exactly as shown.</p>
+    </details>
+
+    <details class="fmt">
+      <summary>What it can and can&rsquo;t tell you</summary>
+      <ul style="margin:8px 0 0;padding-left:20px">
+        <li>It reports <b>known advisories</b> for the versions you supply, from OSV. It does <b>not</b> prove something is exploitable — a known advisory is a reason to look, not a confirmed breach.</li>
+        <li>It checks only the <b>versions you give it</b>; it does not resolve transitive dependencies. For deeper analysis (lockfile resolution, misconfiguration, secrets) run the <a href="https://github.com/shippauljobs/ship-vulnerability-analyzer" target="_blank" rel="noopener">command-line path</a> (Trivy / OSV-Scanner / Syft).</li>
+        <li>It runs entirely in your browser. Your file is not uploaded; only package name + version go to <code>api.osv.dev</code>.</li>
+        <li>Only check software you own or are authorised to assess.</li>
+      </ul>
+    </details>
+  </div>
+
+  <footer>Part of <a href="https://github.com/shippauljobs">ShipPaulJobs &middot; Maritime Tools</a> &middot; data from <a href="https://osv.dev">OSV.dev</a> &middot; <a href="https://github.com/shippauljobs/ship-vulnerability-analyzer">source on GitHub</a></footer>
 </div>
 
 <script>
