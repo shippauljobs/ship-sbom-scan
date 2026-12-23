@@ -14,8 +14,10 @@
   Accepts:
     1) CycloneDX SBOM (.json)  - components[].purl are parsed for ecosystem/name/version
     2) CSV  - header: ecosystem,name,version   (one component per row)
-  TODO (develop): SPDX SBOM, severity sorting, de-dup, GitHub Pages deploy,
-  accept Ship Asset Scanner CSV directly, optional backend for trivy/syft depth.
+    3) Ship Asset Scanner report CSV  - software,"Name","Version","Source" rows read automatically;
+       Linux dpkg packages map to the OSV distro ecosystem (release from the report's
+       system,"Operating system" row); sources OSV can't cover show "Not checked", never "Clear".
+  TODO (develop): SPDX SBOM, de-dup, rpm distro mapping, optional backend for trivy/syft depth.
 -->
 <style>
   :root{ --navy:#0a2342; --blue:#154f7a; --teal:#1a9e82; --ink:#17324e; --line:#d7e2ee; }
@@ -73,6 +75,8 @@
   .p-high{background:#fdecea;color:#c0392b}
   .p-crit{background:#c0392b;color:#fff}
   .p-rev{background:#fff3e0;color:#b4690e}
+  .p-skip{background:#eef2f6;color:#5a7a99}
+  .skipnote{color:#8aa0b2;font-size:12px}
   tr.has td{background:#fffdf8}
   .howto{font-size:12.5px;color:#5a7a99;margin-top:12px;line-height:1.7}
   .howto .pill{vertical-align:1px}
@@ -91,7 +95,7 @@
   <div class="card">
     <div id="drop" class="drop">
       <b>Drop a file here</b> or click to choose<br />
-      <span class="hint">CycloneDX SBOM (<code>.json</code>), or a CSV with header <code>ecosystem,name,version</code></span>
+      <span class="hint">CycloneDX SBOM (<code>.json</code>), a CSV (<code>ecosystem,name,version</code>), or a <b>Ship Asset Scanner</b> report (<code>.csv</code>)</span>
       <input id="file" type="file" accept=".json,.csv,.txt" hidden />
     </div>
     <div class="row">
@@ -116,7 +120,7 @@
       <span class="arrow">&rarr;</span>
       <span>checks <i>whether it has known problems</i></span>
     </div>
-    <p class="hint" style="margin-top:8px">This page is step 2. <b><a href="https://github.com/shippauljobs/ship-asset-scanner" target="_blank" rel="noopener">Ship Asset Scanner</a></b> lists the software on your computer; save that list as a CSV (<code>ecosystem,name,version</code>) and drop it in above. Or start straight from an SBOM — see below.</p>
+    <p class="hint" style="margin-top:8px">This page is step 2. <b><a href="https://github.com/shippauljobs/ship-asset-scanner" target="_blank" rel="noopener">Ship Asset Scanner</a></b> saves a CSV report of the software on your computer &mdash; <b>drop that report in above</b> and its installed-software list is read automatically: Linux packages (<code>dpkg</code>) are checked against OSV, while desktop apps and other sources OSV can&rsquo;t cover are listed as <span class="pill p-skip">Not checked</span>. Or start straight from an SBOM or your own CSV &mdash; see below.</p>
 
     <ol class="steps">
       <li><b>Get a component list</b> — a CycloneDX <b>SBOM</b> (<code>.json</code>) or a <b>CSV</b>. From a codebase, generate one with <a href="https://github.com/anchore/syft" target="_blank" rel="noopener">Syft</a>:
@@ -137,6 +141,7 @@ npm,lodash,4.17.4
 PyPI,requests,2.19.0
 Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
       <p class="hint">Rows without an ecosystem and a version are skipped.</p>
+      <p><b>3. Ship Asset Scanner report</b> (<code>.csv</code>) &mdash; drop the CSV that <a href="https://github.com/shippauljobs/ship-asset-scanner" target="_blank" rel="noopener">Ship Asset Scanner</a> saves and its <code>software,&hellip;</code> rows are read automatically. Because OSV indexes open-source and Linux-distro packages, only Linux packages (<code>dpkg</code>, with the OS release detected from the report) are checked; installed desktop apps, Homebrew, snap and flatpak are listed as <span class="pill p-skip">Not checked</span> rather than wrongly marked clear.</p>
     </details>
 
     <details class="fmt">
@@ -225,19 +230,67 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
     return out;
   }
 
+  // ---- Ship Asset Scanner report (CSV) handoff ----
+  // Its CSV holds rows like:  software,"Name","Version","Source"  (Source: App | Homebrew | dpkg | rpm | snap | flatpak)
+  // plus  system,"Operating system","<PRETTY_NAME>".  Only Linux distro packages map to OSV; the rest are listed as "Not checked".
+  function csvRow(line){
+    var out=[],cur='',q=false;
+    for(var i=0;i<line.length;i++){var ch=line[i];
+      if(q){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+      else { if(ch===','){out.push(cur);cur='';} else if(ch==='"'){q=true;} else cur+=ch; } }
+    out.push(cur); return out;
+  }
+  function distroEco(os){
+    if(!os) return null; var s=os.toLowerCase(), m;
+    if(/ubuntu/.test(s)){ m=s.match(/(\d{2}\.\d{2})/); if(m) return 'Ubuntu:'+m[1]+(/lts/.test(s)?':LTS':''); }
+    if(/debian/.test(s)){ m=s.match(/\b(\d{1,2})\b/); if(m) return 'Debian:'+m[1]; }
+    if(/alpine/.test(s)){ m=s.match(/v?(\d+\.\d+)/); if(m) return 'Alpine:v'+m[1]; }
+    return null;
+  }
+  function labelSource(src){
+    return ({app:'macOS app',homebrew:'Homebrew formula',snap:'snap',flatpak:'flatpak',rpm:'RPM package',
+             dpkg:'Debian/Ubuntu package',apt:'Debian/Ubuntu package'})[(src||'').toLowerCase()] || (src||'software');
+  }
+  function looksLikeAssetScanner(text){
+    var h=text.slice(0,4000);
+    return /(^|\n)section,field1/.test(h) || /(^|\n)software,"/.test(h);
+  }
+  function fromAssetScanner(text){
+    var lines=text.split(/\r?\n/), os=null, sw=[];
+    lines.forEach(function(l){ if(!l.trim()) return; var c=csvRow(l);
+      if(c[0]==='system' && /operating system/i.test(c[1]||'')) os=c[2]||os;
+      if(c[0]==='software') sw.push({name:(c[1]||'').trim(),version:(c[2]||'').trim(),source:(c[3]||'').trim()});
+    });
+    var eco=distroEco(os), out=[];
+    sw.forEach(function(s){ if(!s.name) return; var src=s.source.toLowerCase();
+      if(src==='dpkg'||src==='apt'||src==='deb'){
+        if(eco && /^(Debian|Ubuntu)/.test(eco)) out.push({ecosystem:eco,name:s.name,version:s.version||'0',source:s.source});
+        else out.push({ecosystem:'',name:s.name,version:s.version||'\u2014',notChecked:true,source:s.source,reason:'Debian/Ubuntu package \u2014 OS release not found in the report'});
+      } else {
+        out.push({ecosystem:'',name:s.name,version:s.version||'\u2014',notChecked:true,source:s.source,reason:labelSource(s.source)+' \u2014 not indexed by OSV'});
+      }
+    });
+    return out;
+  }
+
   function loadFile(f){
     var r=new FileReader();
     r.onload=function(){
-      var text=r.result, list=[];
+      var text=r.result, list=[], kind='';
       if(/\.json$/i.test(f.name)){
-        try{ list=fromCycloneDX(JSON.parse(text)); }
+        try{ list=fromCycloneDX(JSON.parse(text)); kind='SBOM'; }
         catch(e){ statusEl.textContent='Could not parse JSON: '+e.message; return; }
+      } else if(looksLikeAssetScanner(text)){
+        list=fromAssetScanner(text); kind='Ship Asset Scanner report';
       } else {
-        list=fromCSV(text);
+        list=fromCSV(text); kind='CSV';
       }
-      components=list.filter(function(c){return c.ecosystem && c.name && c.version;});
+      components=list.filter(function(c){return c.name && c.version && (c.ecosystem || c.notChecked);});
       var dropped=list.length-components.length;
-      statusEl.textContent=components.length+' components ready'+(dropped?(' ('+dropped+' skipped: no ecosystem/version)'):'');
+      var nSkip=components.filter(function(c){return c.notChecked;}).length, nChk=components.length-nSkip;
+      statusEl.textContent=components.length+' item'+(components.length!==1?'s':'')+' ready'+(kind?(' from '+kind):'')+
+        (nSkip?(' \u2014 '+nChk+' OSV-checkable, '+nSkip+' listed only'):'')+
+        (dropped?(' ('+dropped+' skipped: no name/version)'):'');
       scanBtn.disabled=components.length===0;
       resultCard.style.display='none'; dljson.disabled=dlcsv.disabled=true;
     };
@@ -252,6 +305,7 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
   fileInput.addEventListener('change',function(){ if(fileInput.files[0]) loadFile(fileInput.files[0]); });
 
   function queryOSV(c){
+    if(c.notChecked) return Promise.resolve({ecosystem:c.ecosystem,name:c.name,version:c.version,vulns:[],notChecked:true,reason:c.reason,source:c.source});
     return fetch('https://api.osv.dev/v1/query',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({version:c.version,package:{name:c.name,ecosystem:c.ecosystem}})
@@ -288,6 +342,7 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
     return 0; // known but unrated
   }
   function statusOf(r){
+    if(r.notChecked) return {rank:-2,label:'Not checked',cls:'p-skip'};
     if(!r.vulns.length) return {rank:-1,label:'Clear',cls:'p-clear'};
     var m=0; r.vulns.forEach(function(v){var k=sevRank(v); if(k>m)m=k;});
     return {rank:m,label:SEV[m][0],cls:SEV[m][1]};
@@ -295,35 +350,43 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
 
   function render(){
     tbody.innerHTML='';
-    var withVuln=0,totalV=0,worst=-1,rows=[];
+    var withVuln=0,totalV=0,worst=-1,rows=[],nSkip=0,checked=0;
     results.forEach(function(r){
-      var n=r.vulns.length; if(n){withVuln++;totalV+=n;}
+      var n=r.vulns.length;
+      if(r.notChecked){ nSkip++; } else { checked++; if(n){withVuln++;totalV+=n;} }
       var st=statusOf(r); if(st.rank>worst)worst=st.rank;
       var ids=r.vulns.slice(0,8).map(function(v){
         return '<a href="https://osv.dev/'+encodeURIComponent(v.id)+'" target="_blank" rel="noopener">'+esc(v.id)+'</a>';
       }).join(', ')+(n>8?(' +'+(n-8)+' more'):'');
+      var last = r.notChecked ? ('<span class="skipnote">'+esc(r.reason||'not covered by OSV')+'</span>') : (ids||'&mdash;');
+      var known = r.notChecked ? '&mdash;' : (n||'0');
       var tr=document.createElement('tr'); if(n)tr.className='has';
       tr.innerHTML='<td><span class="pill '+st.cls+'">'+st.label+'</span></td>'+
-        '<td>'+esc(r.ecosystem)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.version)+'</td>'+
-        '<td class="'+(n?'vuln':'ok')+'">'+(n||'0')+'</td><td>'+(ids||'&mdash;')+'</td>';
+        '<td>'+esc(r.ecosystem||(r.source?('('+esc(r.source)+')'):'\u2014'))+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.version)+'</td>'+
+        '<td class="'+(n?'vuln':(r.notChecked?'':'ok'))+'">'+known+'</td><td>'+last+'</td>';
       rows.push({rank:st.rank,tr:tr});
     });
-    rows.sort(function(a,b){return b.rank-a.rank;});            // worst first
+    rows.sort(function(a,b){return b.rank-a.rank;});            // worst first, "Not checked" last
     rows.forEach(function(x){tbody.appendChild(x.tr);});
-    countsEl.innerHTML='<span><b>'+results.length+'</b> checked</span>'+
+    countsEl.innerHTML='<span><b>'+checked+'</b> checked</span>'+
       '<span><b>'+withVuln+'</b> with advisories</span>'+
-      '<span><b>'+totalV+'</b> advisories total</span>';
-    var vEl=document.getElementById('verdict'), plural=results.length>1?'s':'';
-    if(withVuln===0){
+      (nSkip?('<span><b>'+nSkip+'</b> not OSV-covered</span>'):('<span><b>'+totalV+'</b> advisories total</span>'));
+    var vEl=document.getElementById('verdict');
+    var coveredNote = nSkip? (' '+nSkip+' item'+(nSkip>1?'s':'')+' could not be checked by OSV (listed below, <b>Not checked</b>) \u2014 OSV indexes open-source packages and Linux distro packages, not installed desktop apps.') : '';
+    if(checked===0){
+      vEl.className='warn';
+      vEl.innerHTML='<span class="big">&#9888; Nothing OSV-checkable here</span>None of the uploaded items are in an ecosystem OSV indexes.'+coveredNote+
+        ' For a codebase, upload a dependency SBOM (e.g. <code>syft dir:. -o cyclonedx-json</code>); for Linux hosts, a Ship Asset Scanner report includes dpkg packages.';
+    } else if(withVuln===0){
       vEl.className='ok';
-      vEl.innerHTML='<span class="big">&#10003; No known advisories</span>None of the '+results.length+' item'+plural+
-        ' matched a known advisory in OSV. Re-check whenever your software changes — new advisories appear constantly.';
+      vEl.innerHTML='<span class="big">&#10003; No known advisories</span>None of the '+checked+' checked item'+(checked>1?'s':'')+
+        ' matched a known advisory in OSV.'+coveredNote+' Re-check whenever your software changes.';
     } else {
       var lead=worst>=3?'Fix or replace the High / Critical items first.':
                (worst>=1?'Plan updates for the flagged items.':'Open the flagged items and judge them.');
       vEl.className='warn';
-      vEl.innerHTML='<span class="big">&#9888; '+withVuln+' of '+results.length+' item'+plural+' have known advisories</span>'+
-        lead+' A known advisory is a reason to look, not proof of a breach — updating usually clears it.';
+      vEl.innerHTML='<span class="big">&#9888; '+withVuln+' of '+checked+' checked item'+(checked>1?'s':'')+' have known advisories</span>'+
+        lead+' A known advisory is a reason to look, not proof of a breach — updating usually clears it.'+coveredNote;
     }
     resultCard.style.display='';
     dljson.disabled=dlcsv.disabled=results.length===0;
