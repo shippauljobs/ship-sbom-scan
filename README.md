@@ -2,9 +2,9 @@
 
 <img src="https://raw.githubusercontent.com/shippauljobs/.github/main/profile/assets/shippauljobs-crest.png" width="72" alt="ShipPaulJobs" />
 
-# ShipPaulJobs — Ship SBOM Scan
+# ShipPaulJobs — Ship Vulnerability Analyzer
 
-**Upload a software / SBOM list and get a vulnerability check back — in the browser or on the command line. It does not reimplement scanning; it leans on the open-source tools the industry already trusts (OSV, Trivy, Syft).**
+**Diagnose known vulnerabilities in your ship / OT software. Upload a software list or SBOM and every component is checked against the public OSV database — in the browser or on the command line. It does not reimplement scanning; it leans on the open-source tools the industry already trusts (OSV, Trivy, Syft).**
 
 [![Maritime Tools](https://img.shields.io/badge/ShipPaulJobs-Maritime%20Tools-154f7a?style=flat-square)](https://www.shippauljobs.com/p/maritime-tools.html)
 [![Docs](https://img.shields.io/badge/Docs-shippauljobs.com-1a9e82?style=flat-square)](https://www.shippauljobs.com/p/maritime-tools.html)
@@ -22,22 +22,22 @@
 Supply-chain defense for UR&nbsp;E26/E27 is two steps:
 
 1. **Identify — what do I have?** → [**Ship Asset Scanner**](https://github.com/shippauljobs/ship-asset-scanner) lists your assets, software and network neighbours.
-2. **Analyse — what is it made of, and is it vulnerable?** → **Ship SBOM Scan** (this repo).
+2. **Analyse — what is it made of, and is it vulnerable?** → **Ship Vulnerability Analyzer** (this repo).
 
 Background: the blog brief [*SBOMs reach the ship*](https://www.shippauljobs.com/2026/12/sboms-reach-ship-five-security-repos.html).
 
 ## Two ways to run
 
-### 🌐 Web page — **[▶ Live demo](https://shippauljobs.github.io/ship-sbom-scan/)** &nbsp;·&nbsp; source [`web/index.html`](web/index.html)
+### 🌐 Web page — **[▶ Live demo](https://shippauljobs.github.io/ship-vulnerability-analyzer/)** &nbsp;·&nbsp; source [`web/index.html`](web/index.html)
 A single static page (served live via GitHub Pages). **Drop in** a CycloneDX SBOM (`.json`) or a CSV (`ecosystem,name,version`); it queries the **public [OSV](https://osv.dev) API straight from the browser** and shows a results table you can **download as JSON or CSV**. No backend, no install.
 
 > Your file is not uploaded to any ShipPaulJobs server; only package name + version go to `api.osv.dev` for the lookup.
 
-### 💻 Command line — [`ship-sbom-scan.sh`](ship-sbom-scan.sh)
+### 💻 Command line — [`ship-vuln-analyzer.sh`](ship-vuln-analyzer.sh)
 For deeper, local analysis. Runs whichever scanners you have installed over a target you own and gathers their output:
 
 ```bash
-bash ship-sbom-scan.sh --target /path/to/software
+bash ship-vuln-analyzer.sh --target /path/to/software
 ```
 
 | Tool | Role | Install |
@@ -47,7 +47,7 @@ bash ship-sbom-scan.sh --target /path/to/software
 | [`osv-scanner`](https://github.com/google/osv-scanner) | Dependency vulnerabilities (OSV) | `brew install osv-scanner` |
 | [`trufflehog`](https://github.com/trufflesecurity/trufflehog) | Verified secrets (optional) | `brew install trufflehog` |
 
-Options: `--target DIR` (default `.`), `--out DIR` (default `~/Desktop/ship-sbom-scan`), `--no-open`. Output is a timestamped folder with the tools' JSON + an `index.html` index.
+Options: `--target DIR` (default `.`), `--out DIR` (default `~/Desktop/ship-vuln-analyzer`), `--no-open`. Output is a timestamped folder with the tools' JSON + an `index.html` index.
 
 ## What it does — and what it never does
 
@@ -63,7 +63,7 @@ Options: `--target DIR` (default `.`), `--out DIR` (default `~/Desktop/ship-sbom
 - [ ] Accept **Ship Asset Scanner** output directly (map its installed-software list → ecosystems → OSV)
 - [ ] Web: severity sort/filter, SPDX SBOM support, de-dup, a shareable result view
 - [ ] Deploy the web page (GitHub Pages) and link it from the blog's Maritime Tools
-- [ ] CLI: Windows port (`ship-sbom-scan.ps1`), a pass/fail **policy gate** for CI
+- [ ] CLI: Windows port (`ship-vuln-analyzer.ps1`), a pass/fail **policy gate** for CI
 - [ ] Package + SHA-256 release, logged on the [Tool Release Board](https://www.shippauljobs.com/p/maritime-tools.html#mit-rel)
 
 ---

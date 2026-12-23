@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ship SBOM Scan — ShipPaulJobs</title>
+<title>Ship Vulnerability Analyzer — ShipPaulJobs</title>
 <!--
-  ShipPaulJobs - Ship SBOM Scan (web MVP, v0.1) - published to be developed.
+  ShipPaulJobs - Ship Vulnerability Analyzer (web MVP, v0.1) - published to be developed.
   Fully client-side: it reads a file you drop in and queries the PUBLIC OSV API
   (https://api.osv.dev) straight from the browser. Nothing is uploaded to a
   ShipPaulJobs server; your file never leaves your machine except as package
@@ -83,8 +83,8 @@
   <header>
     <img src="https://raw.githubusercontent.com/shippauljobs/.github/main/profile/assets/shippauljobs-crest.png" alt="ShipPaulJobs" />
     <div>
-      <h1>Ship SBOM Scan</h1>
-      <div class="sub">Upload a software/SBOM list &middot; check it against the public OSV vulnerability database &middot; view or download the result. Runs entirely in your browser.</div>
+      <h1>Ship Vulnerability Analyzer</h1>
+      <div class="sub">Diagnose known vulnerabilities in your ship &amp; OT software &middot; upload a software list or CycloneDX SBOM &middot; checked against the public OSV database &middot; view or download the report. Runs entirely in your browser.</div>
     </div>
   </header>
 
@@ -112,7 +112,7 @@
       <span class="arrow">&rarr;</span>
       <span>finds <i>what software you have</i></span>
       <span class="arrow">&rarr;</span>
-      <span class="step">2 &middot; Ship SBOM Scan</span>
+      <span class="step">2 &middot; Ship Vulnerability Analyzer</span>
       <span class="arrow">&rarr;</span>
       <span>checks <i>whether it has known problems</i></span>
     </div>
@@ -149,7 +149,7 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
       <summary>What it does &mdash; and its limits</summary>
       <ul style="margin:8px 0 0;padding-left:20px">
         <li>Reports <b>known advisories</b> for the versions you supply, from OSV. It does <b>not</b> prove something is exploitable &mdash; a known advisory is a reason to look, not a confirmed breach.</li>
-        <li>It checks only the <b>versions you give it</b>; it does not resolve transitive dependencies. For deeper analysis (lockfile resolution, misconfiguration, secrets) run the <a href="https://github.com/shippauljobs/ship-sbom-scan" target="_blank" rel="noopener">command-line path</a> (Trivy / OSV-Scanner / Syft).</li>
+        <li>It checks only the <b>versions you give it</b>; it does not resolve transitive dependencies. For deeper analysis (lockfile resolution, misconfiguration, secrets) run the <a href="https://github.com/shippauljobs/ship-vulnerability-analyzer" target="_blank" rel="noopener">command-line path</a> (Trivy / OSV-Scanner / Syft).</li>
         <li>Runs entirely in your browser. Your file is not uploaded; only package name + version go to <code>api.osv.dev</code>.</li>
         <li>Only check software you own or are authorised to assess.</li>
       </ul>
@@ -349,7 +349,7 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
     setTimeout(function(){URL.revokeObjectURL(u);a.remove();},1200);
   }
   dljson.addEventListener('click',function(){
-    download('ship-sbom-scan-'+Date.now()+'.json','application/json',JSON.stringify(results,null,2));
+    download('ship-vuln-analyzer-'+Date.now()+'.json','application/json',JSON.stringify(results,null,2));
   });
   dlcsv.addEventListener('click',function(){
     var rows=['status,ecosystem,name,version,advisory_count,ids'];
@@ -358,7 +358,7 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
       rows.push([st,r.ecosystem,r.name,r.version,r.vulns.length,ids].map(function(x){
         return /[",\n]/.test(x)?('"'+String(x).replace(/"/g,'""')+'"'):x;}).join(','));
     });
-    download('ship-sbom-scan-'+Date.now()+'.csv','text/csv',rows.join('\n'));
+    download('ship-vuln-analyzer-'+Date.now()+'.csv','text/csv',rows.join('\n'));
   });
 })();
 </script>
