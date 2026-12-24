@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ship Vulnerability Analyzer — ShipPaulJobs</title>
+<title>Asset Vulnerability Analyzer — ShipPaulJobs</title>
 <link rel="icon" href="https://cdn.jsdelivr.net/gh/MaritimeCyber/General@main/Asset/img/tools/tool-sbom-scan.png" />
 <!--
-  ShipPaulJobs - Ship Vulnerability Analyzer (web MVP) - published to be developed.
+  ShipPaulJobs - Asset Vulnerability Analyzer (web MVP) - published to be developed.
   Fully client-side: it reads a file you drop in and queries the PUBLIC OSV API
   (https://api.osv.dev) straight from the browser. Nothing is uploaded to a
   ShipPaulJobs server; your file never leaves your machine except as package
   name/version lookups sent to OSV. No backend required to run this page.
 
   Accepts:
-    1) Ship Asset Scanner report CSV  - software,"Name","Version","Source" rows read automatically;
+    1) Asset Scanner report CSV  - software,"Name","Version","Source" rows read automatically;
        Linux dpkg packages map to the OSV distro ecosystem (release from the report's
        system,"Operating system" row); sources OSV can't cover show "Not checked", never "Clear".
     2) CycloneDX SBOM (.json)  - components[].purl are parsed for ecosystem/name/version
@@ -139,16 +139,16 @@
     </a>
     <div class="links">
       <a href="https://www.shippauljobs.com/p/maritime-tools.html" rel="noopener">Maritime Tools</a>
-      <a href="https://shippauljobs.github.io/ship-asset-scanner/" rel="noopener">Ship Asset Scanner</a>
+      <a href="https://shippauljobs.github.io/ship-asset-scanner/" rel="noopener">Asset Scanner</a>
     </div>
   </div>
 
   <div class="vhdr">
     <div class="vhdr-top">
-      <img src="https://cdn.jsdelivr.net/gh/MaritimeCyber/General@main/Asset/img/tools/tool-sbom-scan.png" alt="Ship Vulnerability Analyzer" />
+      <img src="https://cdn.jsdelivr.net/gh/MaritimeCyber/General@main/Asset/img/tools/tool-sbom-scan.png" alt="Asset Vulnerability Analyzer" />
       <div>
         <div class="tag">ShipPaulJobs · Maritime Tools</div>
-        <h1>Ship Vulnerability Analyzer</h1>
+        <h1>Asset Vulnerability Analyzer</h1>
       </div>
     </div>
     <p>Tell this tool what software runs on your ship or OT computer, and it tells you which versions have <b>publicly known security problems</b> — and what to do about each one.</p>
@@ -170,13 +170,13 @@
     <div class="flow">
       <div class="step">
         <span class="k">1</span>
-        <h4><a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Ship Asset Scanner</a></h4>
+        <h4><a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Asset Scanner</a></h4>
         <p>Lists the software installed on your computer and saves a report. <i>What do I have?</i></p>
       </div>
       <div class="arr">&rarr;</div>
       <div class="step">
         <span class="k">2</span>
-        <h4>Ship Vulnerability Analyzer<span class="youhere">YOU ARE HERE</span></h4>
+        <h4>Asset Vulnerability Analyzer<span class="youhere">YOU ARE HERE</span></h4>
         <p>Reads that report and checks each item against OSV. <i>Is any of it unsafe?</i></p>
       </div>
       <div class="arr">&rarr;</div>
@@ -191,12 +191,12 @@
   <!-- 2. The tool -->
   <div class="sec">
     <div class="sec-h"><b>2</b><span>Check your software</span></div>
-    <p class="lead">Drop in a <b>Ship Asset Scanner report</b> (easiest), a <b>CycloneDX SBOM</b>, or a simple <b>CSV</b> — then press <b>Scan</b>. Everything happens on your computer; only the package name and version of each item are sent to OSV to look up.</p>
+    <p class="lead">Drop in a <b>Asset Scanner report</b> (easiest), a <b>CycloneDX SBOM</b>, or a simple <b>CSV</b> — then press <b>Scan</b>. Everything happens on your computer; only the package name and version of each item are sent to OSV to look up.</p>
 
     <div id="drop" class="drop">
       <div class="ic">📄</div>
       <b>Drop your file here</b> &nbsp;or click to choose
-      <div class="hint">Ship Asset Scanner report (<code>.csv</code>) &middot; CycloneDX SBOM (<code>.json</code>) &middot; CSV (<code>ecosystem,name,version</code>)</div>
+      <div class="hint">Asset Scanner report (<code>.csv</code>) &middot; CycloneDX SBOM (<code>.json</code>) &middot; CSV (<code>ecosystem,name,version</code>)</div>
       <input id="file" type="file" accept=".json,.csv,.txt" hidden />
     </div>
     <div class="row">
@@ -233,7 +233,7 @@
     <div class="sec-h"><b>?</b><span>How to use it &amp; file formats</span></div>
 
     <ol class="steps">
-      <li><b>Easiest — start from a Ship Asset Scanner report.</b> Run the free <a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Ship Asset Scanner</a> on your computer; it saves a CSV of your installed software. Drop that CSV in above — its list is read automatically.</li>
+      <li><b>Easiest — start from a Asset Scanner report.</b> Run the free <a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Asset Scanner</a> on your computer; it saves a CSV of your installed software. Drop that CSV in above — its list is read automatically.</li>
       <li><b>Or from a codebase — generate an SBOM.</b> With <a href="https://github.com/anchore/syft" target="_blank" rel="noopener">Syft</a>:
         <div class="cmd">syft dir:. -o cyclonedx-json=sbom.cdx.json</div>
         then drop <code>sbom.cdx.json</code> in.</li>
@@ -243,8 +243,8 @@
     </ol>
 
     <details class="fmt">
-      <summary>Ship Asset Scanner report (recommended)</summary>
-      <p>Drop the CSV that <a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Ship Asset Scanner</a> saves — its <code>software,…</code> rows are read for you. Because OSV indexes open-source and Linux-distro packages, only Linux packages (<code>dpkg</code>, with the OS release read from the report) are actually scanned; installed desktop apps, Homebrew, snap and flatpak are listed as <span class="pill p-skip">Not checked</span> rather than wrongly marked clear. That honesty matters for a safety tool — a blank is not a pass.</p>
+      <summary>Asset Scanner report (recommended)</summary>
+      <p>Drop the CSV that <a href="https://shippauljobs.github.io/ship-asset-scanner/" target="_blank" rel="noopener">Asset Scanner</a> saves — its <code>software,…</code> rows are read for you. Because OSV indexes open-source and Linux-distro packages, only Linux packages (<code>dpkg</code>, with the OS release read from the report) are actually scanned; installed desktop apps, Homebrew, snap and flatpak are listed as <span class="pill p-skip">Not checked</span> rather than wrongly marked clear. That honesty matters for a safety tool — a blank is not a pass.</p>
     </details>
 
     <details class="fmt">
@@ -332,7 +332,7 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
     return out;
   }
 
-  // ---- Ship Asset Scanner report (CSV) handoff ----
+  // ---- Asset Scanner report (CSV) handoff ----
   // Its CSV holds rows like:  software,"Name","Version","Source"  (Source: App | Homebrew | dpkg | rpm | snap | flatpak)
   // plus  system,"Operating system","<PRETTY_NAME>".  Only Linux distro packages map to OSV; the rest are listed as "Not checked".
   function csvRow(line){
@@ -383,7 +383,7 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
         try{ list=fromCycloneDX(JSON.parse(text)); kind='SBOM'; }
         catch(e){ statusEl.textContent='Could not parse JSON: '+e.message; return; }
       } else if(looksLikeAssetScanner(text)){
-        list=fromAssetScanner(text); kind='Ship Asset Scanner report';
+        list=fromAssetScanner(text); kind='Asset Scanner report';
       } else {
         list=fromCSV(text); kind='CSV';
       }
@@ -478,7 +478,7 @@ Maven,org.apache.logging.log4j:log4j-core,2.14.1</div>
     if(checked===0){
       vEl.className='warn';
       vEl.innerHTML='<span class="big">&#9888; Nothing OSV-checkable here</span>None of the uploaded items are in an ecosystem OSV indexes.'+coveredNote+
-        ' For a codebase, upload a dependency SBOM (e.g. <code>syft dir:. -o cyclonedx-json</code>); for Linux hosts, a Ship Asset Scanner report includes dpkg packages.';
+        ' For a codebase, upload a dependency SBOM (e.g. <code>syft dir:. -o cyclonedx-json</code>); for Linux hosts, a Asset Scanner report includes dpkg packages.';
     } else if(withVuln===0){
       vEl.className='ok';
       vEl.innerHTML='<span class="big">&#10003; No known advisories</span>None of the '+checked+' checked item'+(checked>1?'s':'')+

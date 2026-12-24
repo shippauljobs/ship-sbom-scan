@@ -2,9 +2,9 @@
 
 <img src="https://raw.githubusercontent.com/shippauljobs/.github/main/profile/assets/shippauljobs-crest.png" width="72" alt="ShipPaulJobs" />
 
-# ShipPaulJobs — Ship Vulnerability Analyzer
+# ShipPaulJobs — Asset Vulnerability Analyzer
 
-**Diagnose known vulnerabilities in your ship / OT software. Drop in a [Ship Asset Scanner](https://shippauljobs.github.io/ship-asset-scanner/) report, a CycloneDX SBOM or a plain CSV, and every component is checked against the public OSV database — in the browser or on the command line. It does not reimplement scanning; it leans on the open-source tools the industry already trusts (OSV, Trivy, Syft).**
+**Diagnose known vulnerabilities in your ship / OT software. Drop in a [Asset Scanner](https://shippauljobs.github.io/ship-asset-scanner/) report, a CycloneDX SBOM or a plain CSV, and every component is checked against the public OSV database — in the browser or on the command line. It does not reimplement scanning; it leans on the open-source tools the industry already trusts (OSV, Trivy, Syft).**
 
 [![Live app](https://img.shields.io/badge/▶_Live_app-1a9e82?style=flat-square)](https://shippauljobs.github.io/ship-vulnerability-analyzer/web/)
 [![Maritime Tools](https://img.shields.io/badge/ShipPaulJobs-Maritime%20Tools-154f7a?style=flat-square)](https://www.shippauljobs.com/p/maritime-tools.html)
@@ -21,15 +21,15 @@
 
 Supply-chain defense for UR&nbsp;E26/E27 is two steps:
 
-1. **Identify — what do I have?** → [**Ship Asset Scanner**](https://shippauljobs.github.io/ship-asset-scanner/) lists your assets, software and network neighbours and saves a report.
-2. **Analyse — what is it made of, and is it vulnerable?** → **Ship Vulnerability Analyzer** (this repo) reads that report and checks it against OSV.
+1. **Identify — what do I have?** → [**Asset Scanner**](https://shippauljobs.github.io/ship-asset-scanner/) lists your assets, software and network neighbours and saves a report.
+2. **Analyse — what is it made of, and is it vulnerable?** → **Asset Vulnerability Analyzer** (this repo) reads that report and checks it against OSV.
 
 Background: the blog brief [*SBOMs reach the ship*](https://www.shippauljobs.com/2026/12/sboms-reach-ship-five-security-repos.html).
 
 ## Two ways to run
 
 ### 🌐 Web page — **[▶ Live app](https://shippauljobs.github.io/ship-vulnerability-analyzer/web/)** &nbsp;·&nbsp; source [`web/index.html`](web/index.html)
-A single static page (served live via GitHub Pages). **Drop in** a **Ship Asset Scanner report** (easiest — its software list is read automatically), a CycloneDX SBOM (`.json`), or a CSV (`ecosystem,name,version`); it queries the **public [OSV](https://osv.dev) API straight from the browser** and shows a results table you can **download as JSON or CSV**. Sources OSV can't cover (desktop apps, Homebrew, snap…) are listed as **Not checked**, never a false "Clear". No backend, no install.
+A single static page (served live via GitHub Pages). **Drop in** a **Asset Scanner report** (easiest — its software list is read automatically), a CycloneDX SBOM (`.json`), or a CSV (`ecosystem,name,version`); it queries the **public [OSV](https://osv.dev) API straight from the browser** and shows a results table you can **download as JSON or CSV**. Sources OSV can't cover (desktop apps, Homebrew, snap…) are listed as **Not checked**, never a false "Clear". No backend, no install.
 
 > Your file is not uploaded to any ShipPaulJobs server; only package name + version go to `api.osv.dev` for the lookup.
 
@@ -60,7 +60,7 @@ Options: `--target DIR` (default `.`), `--out DIR` (default `~/Desktop/ship-vuln
 
 `0.2` — working scaffolds. Natural next steps (this is yours to develop):
 
-- [x] Accept **Ship Asset Scanner** output directly (map its installed-software list → ecosystems → OSV; honest **Not checked** for sources OSV can't cover)
+- [x] Accept **Asset Scanner** output directly (map its installed-software list → ecosystems → OSV; honest **Not checked** for sources OSV can't cover)
 - [x] Deploy the web page (GitHub Pages) and link it from the blog's Maritime Tools
 - [x] Web page redesigned in the ShipPaulJobs blog style (plain-language, numbered sections)
 - [x] Web: severity sort (worst first) + plain-language status
